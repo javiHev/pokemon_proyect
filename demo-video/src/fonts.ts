@@ -7,5 +7,4 @@ export const rubik = loadRubik("normal", { weights: ["600", "800"], subsets: ["l
 export const nunito = loadNunito("normal", { weights: ["400", "700"], subsets: ["latin"] }).fontFamily;
 export const mono = loadMono("normal", { weights: ["500"], subsets: ["latin"] }).fontFamily;
 // La app usa la fuente del sistema: en Android, Roboto.
-export const roboto = loadRoboto("normal", { weights: ["400", "700"], subsets: ["latin"] }).fontFamily;
-loadRoboto("italic", { weights: ["400"], subsets: ["latin"] });
+export const roboto = loadRoboto("normal", { weights: ["400", "500", "700", "900"], subsets: ["latin"] }).fontFamily;

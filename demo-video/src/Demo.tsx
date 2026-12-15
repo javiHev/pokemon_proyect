@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, Easing, Interactive, interpolate, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Easing, Img, Interactive, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { FPS, STEPS, T } from "./data";
 import { mono, nunito, rubik } from "./fonts";
 import { PhoneScreen } from "./phone/Phone";
@@ -9,26 +9,8 @@ const ease = Easing.bezier(0.16, 1, 0.3, 1);
 
 export type DemoProps = { aviso: boolean };
 
-const Mark: React.FC<{ size: number }> = ({ size }) => (
-  <div
-    style={{
-      width: size,
-      height: size,
-      borderRadius: size * 0.24,
-      background: "#ff5a5f",
-      boxShadow: `0 ${size * 0.08}px 0 #c0392b`,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      color: "#fff",
-      fontFamily: rubik,
-      fontWeight: 800,
-      fontSize: size * 0.42,
-      letterSpacing: -1,
-    }}
-  >
-    PB
-  </div>
+const Logo: React.FC<{ width: number }> = ({ width }) => (
+  <Img src={staticFile("logo.png")} style={{ width, height: (width * 927) / 1697 }} />
 );
 
 const Phone: React.FC<{ t: number }> = ({ t }) => (
@@ -41,14 +23,14 @@ const Phone: React.FC<{ t: number }> = ({ t }) => (
       width: 465,
       height: 940,
       borderRadius: 64,
-      background: "#0f1720",
+      background: "#05070F",
       padding: 14,
-      boxShadow: "0 40px 80px rgba(0,0,0,0.45), inset 0 0 0 2px #3b4a5a",
-      opacity: interpolate(t, [T.phoneIn, T.phoneIn + 0.5], [0, 1], clamp),
+      boxShadow: "0 40px 80px rgba(0,0,0,0.45), inset 0 0 0 2px #2A3F86",
+      opacity: interpolate(t, [T.phoneIn, T.phoneIn + 0.5, T.outro - 0.2, T.outro + 0.3], [0, 1, 1, 0], clamp),
       translate: interpolate(t, [T.phoneIn, T.phoneIn + 0.9], ["0px 120px", "0px 0px"], { ...clamp, easing: ease }),
     }}
   >
-    <div style={{ position: "relative", width: 437, height: 912, borderRadius: 50, overflow: "hidden", background: "#f5f5f5" }}>
+    <div style={{ position: "relative", width: 437, height: 912, borderRadius: 50, overflow: "hidden", background: "#152457" }}>
       <div style={{ position: "absolute", left: 0, top: 0, width: 390, height: 814, scale: "1.12", transformOrigin: "0 0" }}>
         <PhoneScreen t={t} />
       </div>
@@ -73,7 +55,7 @@ const StepPanel: React.FC<{ t: number }> = ({ t }) => {
               width: i === idx ? 90 : 46,
               height: 14,
               borderRadius: 7,
-              background: i < idx ? "#27ae60" : i === idx ? "#ff5a5f" : "rgba(255,255,255,0.18)",
+              background: i < idx ? "#3DDC6B" : i === idx ? "#FFCB05" : "rgba(255,255,255,0.18)",
             }}
           />
         ))}
@@ -92,8 +74,8 @@ const StepPanel: React.FC<{ t: number }> = ({ t }) => {
               width: 110,
               height: 110,
               borderRadius: 55,
-              background: "#ff5a5f",
-              color: "#fff",
+              background: "#FFCB05",
+              color: "#0C1638",
               fontFamily: rubik,
               fontWeight: 800,
               fontSize: 64,
@@ -106,7 +88,7 @@ const StepPanel: React.FC<{ t: number }> = ({ t }) => {
           </div>
           <div style={{ fontFamily: rubik, fontWeight: 800, fontSize: 92, color: "#fff", lineHeight: 1.05 }}>{st.title}</div>
         </div>
-        <div style={{ fontFamily: nunito, fontSize: 46, color: "#c9d3dd", marginTop: 36, lineHeight: 1.3 }}>{st.sub}</div>
+        <div style={{ fontFamily: nunito, fontSize: 46, color: "#CBD5F0", marginTop: 36, lineHeight: 1.3 }}>{st.sub}</div>
 
         <div style={{ marginTop: 70, display: "flex", flexDirection: "column", gap: 34 }}>
           {st.calls.map((c) => {
@@ -128,8 +110,8 @@ const StepPanel: React.FC<{ t: number }> = ({ t }) => {
                   translate: interpolate(p, [0, 0.4], ["-30px 0px", "0px 0px"], { ...clamp, easing: ease }),
                 }}
               >
-                <span style={{ background: "#1b2633", color: "#f39c12", padding: "14px 22px", borderRadius: 12 }}>{c.req}</span>
-                <span style={{ color: "#4CAF50", paddingLeft: 22, opacity: interpolate(p, [0.45, 0.7], [0, 1], clamp) }}>→ {c.res}</span>
+                <span style={{ background: "#1E3170", color: "#FFCB05", border: "1px solid rgba(255,255,255,0.12)", padding: "14px 22px", borderRadius: 12 }}>{c.req}</span>
+                <span style={{ color: "#3DDC6B", paddingLeft: 22, opacity: interpolate(p, [0.45, 0.7], [0, 1], clamp) }}>→ {c.res}</span>
               </div>
             );
           })}
@@ -146,7 +128,7 @@ export const Demo: React.FC<DemoProps> = ({ aviso }) => {
   return (
     <AbsoluteFill
       style={{
-        background: "radial-gradient(circle at 30% 20%, #34495e 0%, #2c3e50 45%, #1f2d3a 100%)",
+        background: "radial-gradient(circle at 30% 20%, #2A3F86 0%, #152457 45%, #0C1638 100%)",
         opacity: interpolate(t, [T.end - 0.8, T.end], [1, 0], clamp),
       }}
     >
@@ -165,9 +147,8 @@ export const Demo: React.FC<DemoProps> = ({ aviso }) => {
           scale: interpolate(t, [0, 0.8], [0.9, 1], { ...clamp, easing: ease }),
         }}
       >
-        <Mark size={170} />
-        <div style={{ fontFamily: rubik, fontWeight: 800, fontSize: 110, color: "#fff" }}>PokéBattle</div>
-        <div style={{ fontFamily: nunito, fontSize: 46, color: "#c9d3dd" }}>Una partida, de principio a fin</div>
+        <Logo width={760} />
+        <div style={{ fontFamily: nunito, fontSize: 46, color: "#CBD5F0" }}>Una partida, de principio a fin</div>
       </Interactive.Div>
 
       <StepPanel t={t} />
@@ -178,8 +159,11 @@ export const Demo: React.FC<DemoProps> = ({ aviso }) => {
         name="Outro"
         style={{
           position: "absolute",
-          left: 160,
-          top: 380,
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          justifyContent: "center",
           display: "flex",
           alignItems: "center",
           gap: 40,
@@ -187,10 +171,10 @@ export const Demo: React.FC<DemoProps> = ({ aviso }) => {
           translate: interpolate(t, [T.outro + 0.3, T.outro + 1], ["0px 30px", "0px 0px"], { ...clamp, easing: ease }),
         }}
       >
-        <Mark size={130} />
+        <Logo width={380} />
         <div>
-          <div style={{ fontFamily: rubik, fontWeight: 800, fontSize: 68, color: "#fff" }}>¡Nivel 2 desbloqueado!</div>
-          <div style={{ fontFamily: nunito, fontSize: 40, color: "#c9d3dd", marginTop: 10 }}>Login → combate → progreso guardado</div>
+          <div style={{ fontFamily: rubik, fontWeight: 800, fontSize: 68, color: "#fff" }}>¡Medalla de Bosque Verde!</div>
+          <div style={{ fontFamily: nunito, fontSize: 40, color: "#CBD5F0", marginTop: 10 }}>Cuenta → ruta → combate → captura → líder</div>
         </div>
       </Interactive.Div>
 
@@ -206,7 +190,7 @@ export const Demo: React.FC<DemoProps> = ({ aviso }) => {
             opacity: interpolate(t, [T.phoneIn, T.phoneIn + 0.5], [0, 1], clamp),
           }}
         >
-          Recreación animada de la app · daños calculados con la fórmula del servidor
+          Recreación animada de la app · PS y daños calculados con el damageService del backend
         </div>
       ) : null}
     </AbsoluteFill>

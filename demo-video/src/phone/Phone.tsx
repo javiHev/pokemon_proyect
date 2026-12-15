@@ -2,149 +2,142 @@ import React from "react";
 import { interpolate } from "remotion";
 import { T } from "../data";
 import { roboto } from "../fonts";
-import { AlertDialog } from "./ui";
-import { BattleScreen, BattleView, LevelWonScreen, LoginScreen, MenuScreen, Mon } from "./screens";
+import { THEME } from "../theme";
+import { BattleScreen, BattleView, HomeScreen, LoginScreen, Msg, VictoryScreen } from "./screens";
+import { AlertDialog, FastForward, clamp, tween } from "./ui";
 
-const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
-const mon = (name: string, hp: number, max: number): Mon => ({ name, hp, max });
+const TEAM = ["charmander", "bulbasaur", "squirtle"];
+const TEAM4 = [...TEAM, "treecko"];
+const MAX: Record<string, number> = { charmander: 114, bulbasaur: 120, squirtle: 119, treecko: 115 };
 
-// Estados del combate salvaje (pidgey, Bosque Verde). Daños con la fórmula del backend.
+// Mensaje, menú y pregunta del turno según el momento.
+const turnUi = (t: number, fightAt: number, moveAt: number, doneAt: number, name = "Charmander") => {
+  if (t < fightAt + 0.15) return { menu: "main" as const, prompt: `¿Qué hará ${name}?` };
+  if (t < moveAt + 0.15) return { menu: "moves" as const, prompt: "Elige un movimiento" };
+  if (t < doneAt) return { menu: "main" as const, prompt: null };
+  return { menu: "main" as const, prompt: `¿Qué hará ${name}?` };
+};
+
+// Combate salvaje: Treecko (poco común) en Bosque Verde 10.
 const wild = (t: number): BattleView => {
-  const base = {
-    boss: false,
-    level: 1,
-    message: "¡Un PIDGEY salvaje ha aparecido en Bosque Verde!",
+  const turn = t >= T.tapMove1 + 0.2;
+  const messages: Msg[] = turn
+    ? [
+        { text: "¡El TREECKO enemigo usa QUICK-ATTACK y hace 18 de daño!", at: T.hitPlayer1 },
+        { text: "¡Tu CHARMANDER usa FLAME-CHARGE y hace 80 de daño!", tag: "strong", at: T.hitEnemy1 },
+      ]
+    : [{ text: "¡Un TREECKO salvaje ha aparecido en Bosque Verde 10!", at: T.battle1 + 0.8 }];
+  const ui = turnUi(t, T.tapFight1, T.tapMove1, T.hitEnemy1 + 1.3);
+  const charHp = tween(t, T.hitPlayer1 + 0.4, 114, 96);
+  return {
+    location: "Bosque Verde 10",
+    badge: { label: "POCO COMÚN", color: "#2BB3A3" },
+    scene: 0,
+    enemy: { name: "treecko", hp: tween(t, T.hitEnemy1 + 0.45, 115, 35), max: 115, types: ["grass"] },
+    player: { name: "charmander", hp: charHp, max: 114, types: ["fire"] },
+    enemyTeam: null,
+    team: [{ name: "charmander", hp: charHp, max: 114 }, { name: "bulbasaur", hp: 120, max: 120 }, { name: "squirtle", hp: 119, max: 119 }],
+    messages,
+    prompt: t >= T.battle1 + 0.8 && t < T.tapBall ? ui.prompt : null,
+    menu: ui.menu,
+    isBoss: false,
+    hits: [
+      { at: T.hitPlayer1, attacker: "enemy" },
+      { at: T.hitEnemy1, attacker: "player", fire: true },
+    ],
+    introAt: T.battle1,
+    fightAt: T.tapFight1,
+    moveAt: T.tapMove1,
+    ballAt: T.tapBall,
+    catchAt: T.tapBall + 0.3,
+    enemyHint: true,
   };
-  if (t < T.alert1[0])
-    return { ...base, enemy: mon("pidgey", 40, 40), player: mon("pikachu", 35, 35), panel: null, team: [] };
-  const team = [mon("pikachu", 14, 35), mon("charmander", 39, 39), mon("squirtle", 44, 44)];
-  if (t < T.alert2[0])
+};
+
+// Combate contra el Líder Silvano.
+const leader = (t: number): BattleView => {
+  const base = {
+    location: "Bosque Verde 10",
+    badge: { label: "LÍDER", color: THEME.gold, dark: true },
+    scene: 0,
+    isBoss: true,
+    introAt: T.battle2,
+  };
+  const cut = (T.ff2[0] + T.ff2[1]) / 2;
+  if (t < cut) {
+    const turn = t >= T.tapMove2 + 0.2;
+    const zig = tween(t, T.hitEnemy2 + 0.45, 113, 76);
+    const char = tween(t, T.hitPlayer2 + 0.4, 114, 95);
+    const ui = turnUi(t, T.tapFight2, T.tapMove2, T.hitPlayer2 + 1.0);
     return {
       ...base,
-      enemy: mon("pidgey", 14, 40),
-      player: mon("pikachu", 14, 35),
-      panel: t >= T.tapSwitch + 0.2 ? "voluntary" : null,
-      team,
+      enemy: { name: "zigzagoon", hp: zig, max: 113, types: ["normal"] },
+      player: { name: "charmander", hp: char, max: 114, types: ["fire"] },
+      enemyTeam: [zig, 105, 135, 190, 110, 120],
+      team: TEAM4.map((n) => ({ name: n, hp: n === "charmander" ? char : MAX[n], max: MAX[n] })),
+      messages: turn
+        ? [
+            { text: "¡Tu CHARMANDER usa FLAME-CHARGE y hace 37 de daño!", at: T.hitEnemy2 },
+            { text: "¡El ZIGZAGOON enemigo usa TACKLE y hace 19 de daño!", at: T.hitPlayer2 },
+          ]
+        : [{ text: "¡El Líder Silvano de Bosque Verde te desafía! Si le ganas, alcanzarás un punto de control.", at: T.battle2 + 0.8 }],
+      prompt: t >= T.battle2 + 0.8 ? ui.prompt : null,
+      menu: ui.menu,
+      hits: [
+        { at: T.hitEnemy2, attacker: "player", fire: true },
+        { at: T.hitPlayer2, attacker: "enemy" },
+      ],
+      fightAt: T.tapFight2,
+      moveAt: T.tapMove2,
     };
-  return { ...base, enemy: mon("pidgey", 14, 40), player: mon("charmander", 19, 39), panel: null, team };
-};
-
-// Combate contra el líder (onix y su equipo).
-const boss = (t: number): BattleView => {
-  const base = { boss: true, level: 1, message: "¡Atención! Te enfrentas al líder del nivel: ONIX" };
-  const full = [mon("pikachu", 35, 35), mon("charmander", 39, 39), mon("squirtle", 44, 44)];
-  if (t < T.alert4[0]) return { ...base, enemy: mon("onix", 35, 35), player: mon("pikachu", 35, 35), panel: null, team: full };
-  if (t < T.alert5[0]) return { ...base, enemy: mon("onix", 27, 35), player: mon("pikachu", 14, 35), panel: null, team: full };
-  const k = [mon("pikachu", 0, 35), mon("charmander", 39, 39), mon("squirtle", 44, 44)];
-  if (t < T.alert6[0]) return { ...base, enemy: mon("onix", 19, 35), player: mon("pikachu", 0, 35), panel: "forced", team: k };
-  if (t < T.alert7[0]) return { ...base, enemy: mon("onix", 19, 35), player: mon("squirtle", 44, 44), panel: null, team: k };
-  if (t < T.ff2[1]) return { ...base, enemy: mon("golem", 80, 80), player: mon("squirtle", 16, 44), panel: null, team: k };
-  // [PENDIENTE] estado real del último turno: depende del equipo de la cuenta de la demo.
-  return { ...base, enemy: mon("kabutops", 9, 60), player: mon("charmander", 39, 39), panel: null, team: k };
-};
-
-const FastForward: React.FC<{ t: number; range: readonly [number, number]; text: string }> = ({ t, range, text }) => {
-  const [a, b] = range;
-  if (t < a || t > b) return null;
-  return (
-    <div
-      style={{
-        position: "absolute",
-        inset: 0,
-        background: "rgba(20,28,36,0.82)",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        color: "#fff",
-        zIndex: 20,
-        opacity: interpolate(t, [a, a + 0.2, b - 0.2, b], [0, 1, 1, 0], clamp),
-      }}
-    >
-      <div style={{ fontSize: 64, translate: `${interpolate(t, [a, b], [-14, 14])}px 0px` }}>⏩</div>
-      <div style={{ fontSize: 22, fontWeight: 700, marginTop: 10 }}>{text}</div>
-    </div>
-  );
+  }
+  const turn = t >= T.tapMove3 + 0.2;
+  const swablu = tween(t, T.hitEnemy3 + 0.45, 26, 0);
+  const hp: Record<string, number> = { charmander: 31, bulbasaur: 0, squirtle: 47, treecko: 0 };
+  const ui = turnUi(t, T.tapFight3, T.tapMove3, 999);
+  return {
+    ...base,
+    enemy: { name: "swablu", hp: swablu, max: 120, types: ["normal", "flying"] },
+    player: { name: "charmander", hp: 31, max: 114, types: ["fire"] },
+    enemyTeam: [0, 0, 0, 0, 0, swablu],
+    team: TEAM4.map((n) => ({ name: n, hp: hp[n], max: MAX[n] })),
+    messages: turn
+      ? [
+          { text: "¡Tu CHARMANDER usa FLAME-CHARGE y hace 28 de daño!", at: T.hitEnemy3 },
+          { text: "¡Has derrotado al Líder Silvano! ¡Punto de control alcanzado: nivel 11!", at: T.hitEnemy3 + 1.2 },
+        ]
+      : [{ text: "¡DODUO se ha debilitado! El rival saca a SWABLU.", at: 0 }],
+    prompt: ui.prompt,
+    menu: ui.menu,
+    hits: [{ at: T.hitEnemy3, attacker: "player", fire: true }],
+    enemyFaintAt: T.hitEnemy3 + 1.0,
+    enemyEnterAt: cut,
+    fightAt: T.tapFight3,
+    moveAt: T.tapMove3,
+  };
 };
 
 export const PhoneScreen: React.FC<{ t: number }> = ({ t }) => {
   let screen: React.ReactNode;
-  if (t < T.menu1) screen = <LoginScreen t={t} email={T.typeEmail} pass={T.typePass} tapAt={T.tapLogin} />;
-  else if (t < T.wild) screen = <MenuScreen t={t} level={1} exploreAt={T.tapExplore} />;
-  else if (t < T.menu2)
+  if (t < T.home1) screen = <LoginScreen t={t} />;
+  else if (t < T.battle1) screen = <HomeScreen t={t} level={10} team={TEAM} exploreAt={T.tapExplore} />;
+  else if (t < T.home2) screen = <BattleScreen t={t} v={wild(t)} />;
+  else if (t < T.battle2) {
+    const scroll =
+      interpolate(t, [T.scrollDown, T.scrollDown + 0.8], [0, 330], clamp) - interpolate(t, [T.scrollUp, T.scrollUp + 0.6], [0, 330], clamp);
     screen = (
-      <BattleScreen
-        t={t}
-        v={wild(t)}
-        attackAt={[T.tapAtk1, T.tapAtk2]}
-        switchAt={T.tapSwitch}
-        pickAt={{ name: "charmander", at: T.tapChar }}
-      />
+      <HomeScreen t={t} level={10} team={TEAM4} newMember={{ name: "treecko", at: T.home2 + 0.6 }} leaderAt={T.tapLeader} scroll={scroll} />
     );
-  else if (t < T.boss) screen = <MenuScreen t={t} level={1} gymAt={T.tapGym} />;
-  else if (t < T.levelWon)
-    screen = (
-      <BattleScreen
-        t={t}
-        v={boss(t)}
-        attackAt={[T.tapAtk3, T.tapAtk4, T.tapAtkFinal]}
-        pickAt={{ name: "squirtle", at: T.tapSquirtle }}
-      />
-    );
-  else if (t < T.menu3) screen = <LevelWonScreen t={t} backAt={T.tapBack} />;
-  else screen = <MenuScreen t={t} level={2} />;
+  } else if (t < T.victory) screen = <BattleScreen t={t} v={leader(t)} />;
+  else if (t < T.home3) screen = <VictoryScreen t={t} at={T.victory} continueAt={T.tapContinue} />;
+  else screen = <HomeScreen t={t} level={11} team={TEAM4} enterAt={T.home3} />;
 
   return (
-    <div style={{ position: "absolute", inset: 0, fontFamily: roboto, color: "#000", overflow: "hidden" }}>
+    <div style={{ position: "absolute", inset: 0, fontFamily: roboto, color: "#fff", overflow: "hidden", background: THEME.appBg }}>
       {screen}
-      <AlertDialog
-        t={t}
-        range={T.alert1}
-        font={roboto}
-        title="Resultado del turno"
-        body={"¡Tu PIKACHU usa TACKLE y hace 26 de daño!\n¡El PIDGEY enemigo contraataca con TACKLE y hace 21 de daño!"}
-      />
-      <AlertDialog
-        t={t}
-        range={T.alert2}
-        font={roboto}
-        title="Cambio de Pokémon"
-        body="¡CHARMANDER sal a combatir! El enemigo usa TACKLE y hace 20 de daño."
-      />
-      <AlertDialog t={t} range={T.alert3} font={roboto} title="Resultado del turno" body="¡Tu CHARMANDER usa TACKLE y hace 24 de daño!" />
-      <AlertDialog
-        t={t}
-        range={T.alert4}
-        font={roboto}
-        title="Resultado del turno"
-        body={"¡Tu PIKACHU usa TACKLE y hace 8 de daño!\n¡El ONIX enemigo contraataca con TACKLE y hace 21 de daño!"}
-      />
-      <AlertDialog
-        t={t}
-        range={T.alert5}
-        font={roboto}
-        title="¡Tu Pokémon se ha debilitado!"
-        body={
-          "¡Tu PIKACHU usa TACKLE y hace 8 de daño!\n¡El ONIX enemigo contraataca con TACKLE y hace 21 de daño!\n\nElige un Pokémon para continuar."
-        }
-      />
-      <AlertDialog t={t} range={T.alert6} font={roboto} title="Cambio de Pokémon" body="¡SQUIRTLE sal a combatir!" />
-      <FastForward t={t} range={T.ff1} text="2 turnos después" />
-      <AlertDialog
-        t={t}
-        range={T.alert7}
-        font={roboto}
-        title="Resultado del turno"
-        body={"¡Tu SQUIRTLE usa TACKLE y hace 7 de daño!\n¡ONIX se ha debilitado! El líder saca a GOLEM."}
-      />
+      <AlertDialog t={t} range={T.alertCatch} title="¡Capturado! ⚾" body="¡TREECKO ha sido capturado y se ha unido a tu equipo!" />
+      <FastForward t={t} range={T.ff1} text="Unos combates después: nivel 10" />
       <FastForward t={t} range={T.ff2} text="Último Pokémon del líder" />
-      <AlertDialog
-        t={t}
-        range={T.alert8}
-        font={roboto}
-        title="Resultado del turno"
-        body={"¡Tu CHARMANDER usa TACKLE y hace 10 de daño!\n¡Has derrotado a todos los Pokémon del líder! ¡Nivel desbloqueado!"}
-      />
     </div>
   );
 };
