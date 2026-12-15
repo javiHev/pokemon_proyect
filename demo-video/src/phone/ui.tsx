@@ -1,5 +1,6 @@
 import React from "react";
-import { AnimatedImage, Easing, Img, interpolate, staticFile } from "remotion";
+import { Easing, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import gifFrames from "./gifFrames.json";
 import { roboto } from "../fonts";
 import { THEME, TYPE_COLORS, TYPE_LABELS, hpColor, typeTextColor } from "../theme";
 
@@ -149,25 +150,35 @@ export const TypeChip: React.FC<{ type: string }> = ({ type }) => (
   </div>
 );
 
-// Tamaño nativo de los GIF animados (sprites de Showdown).
-const GIF_SIZE: Record<string, [number, number]> = {
-  "ani/charmander": [48, 57],
-  "ani/treecko": [47, 59],
-  "ani/zigzagoon": [65, 47],
-  "ani/swablu": [93, 53],
-  "ani-back/charmander": [64, 57],
+// Sprites animados de Showdown, ya separados en PNG (public/frames) para que cada
+// fotograma del vídeo sea determinista: AnimatedImage dejaba fotogramas sin pintar.
+type GifInfo = { w: number; h: number; durs: number[] };
+const GIFS = gifFrames as Record<string, GifInfo>;
+
+const gifFrameAt = (info: GifInfo, ms: number) => {
+  const total = info.durs.reduce((a, b) => a + b, 0);
+  let rest = ms % total;
+  for (let i = 0; i < info.durs.length; i++) {
+    if (rest < info.durs[i]) return i;
+    rest -= info.durs[i];
+  }
+  return 0;
 };
 
-// Sprite de combate: GIF de Showdown con contain dentro de una caja cuadrada, en pixel art.
+// Sprite de combate con contain dentro de una caja cuadrada, en pixel art.
 export const BattleSprite: React.FC<{ name: string; side: "enemy" | "player"; box: number }> = ({ name, side, box }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
   const key = `${side === "player" ? "ani-back" : "ani"}/${name}`;
-  const [w, h] = GIF_SIZE[key];
-  const k = Math.min(box / w, box / h);
+  const info = GIFS[key];
+  const k = Math.min(box / info.w, box / info.h);
+  const i = gifFrameAt(info, (frame / fps) * 1000);
   return (
     <div style={{ width: box, height: box, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div style={{ width: w, height: h, scale: `${k}`, transformOrigin: "50% 100%", imageRendering: "pixelated" }}>
-        <AnimatedImage src={staticFile(`${key}.gif`)} width={w} height={h} style={{ imageRendering: "pixelated" }} />
-      </div>
+      <Img
+        src={staticFile(`frames/${key}/${i}.png`)}
+        style={{ width: info.w * k, height: info.h * k, imageRendering: "pixelated" }}
+      />
     </div>
   );
 };
